@@ -5,3 +5,233 @@ activate python 3.13: uv python pin 3.13
 create venv python 3.13: uv venv --python 3.13
 activate venv: source .venv/bin/activate
 install libs: uv pip install numpy scipy opencv-python pillow pywavelets cryptography reedsolo scikit-image pytest pandas matplotlib
+
+touch src/__init__.py tests/__init__.py
+python -m src.config
+--start
+=== Verifikasi Konfigurasi Mesin Pemulihan Akun ===
+Citra Target        : 512x512 (8-bit grayscale)
+DWT / Sub-band      : 1-level haar -> ('LH', 'HL') (256x256)
+Blok DCT Adaptif    : 1638 / 8192 blok (20%)
+Kapasitas Efektif   : 819 bytes (6552 bits)
+Profil RS (2t -> t) : [(32, 16), (64, 32), (128, 64)]
+Target Evaluasi     : PSNR >= 40.0 dB | SSIM >= 0.98 | T <= 1600.0 ms
+--end
+pytest -v
+--start
+================================================================================ test session starts ================================================================================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /home/aditia/gits/steganography-recovery-engine/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/aditia/gits/steganography-recovery-engine
+collected 5 items
+
+tests/test_config.py::test_default_capacity_matches_proposal_budget PASSED                                                                                                    [ 20%]
+tests/test_config.py::test_reed_solomon_profiles_and_capacities PASSED                                                                                                        [ 40%]
+tests/test_config.py::test_config_is_immutable PASSED                                                                                                                         [ 60%]
+tests/test_config.py::test_config_can_be_tuned_safely_via_replace PASSED                                                                                                      [ 80%]
+tests/test_config.py::test_invalid_stego_params_raise_value_error PASSED                                                                                                      [100%]
+
+================================================================================= 5 passed in 0.04s =================================================================================
+--end
+python -m src.token_builder
+--start
+=== Verifikasi Modul 1: Structured Recovery Token ===
+Simulasi Typing UUID : 0164c641-946b-4337-94aa-05c8cb6fa41f
+Ukuran JSON Kanonikal: 272 bytes
+Payload JSON         :
+{"account_pubkey_id":"27ca5364426e2412ad5d486f43e6bc2ec0797a7721fdf52cdb8eb8c2823c6b38","bio_id_hash":"fc0872468617fdf7d48228ecbf0fcbde0e99c56594e1f9465484e3702fca48cf","expiry_time":1796414459,"nonce":"40983a6cec219ffbde2dfc2c39357c8a","timestamp":1796410859,"version":1}
+Validasi pertama     : SUKSES (token sah & nonce dicatat)
+--end
+pytest -v
+--start
+================================================================================ test session starts ================================================================================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /home/aditia/gits/steganography-recovery-engine/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/aditia/gits/steganography-recovery-engine
+collected 10 items
+
+tests/test_config.py::test_default_capacity_matches_proposal_budget PASSED                                                                                                    [ 10%]
+tests/test_config.py::test_reed_solomon_profiles_and_capacities PASSED                                                                                                        [ 20%]
+tests/test_config.py::test_config_is_immutable PASSED                                                                                                                         [ 30%]
+tests/test_config.py::test_config_can_be_tuned_safely_via_replace PASSED                                                                                                      [ 40%]
+tests/test_config.py::test_invalid_stego_params_raise_value_error PASSED                                                                                                      [ 50%]
+tests/test_token_builder.py::test_build_and_canonical_json_roundtrip PASSED                                                                                                   [ 60%]
+tests/test_token_builder.py::test_canonical_json_is_deterministic_and_compact PASSED                                                                                          [ 70%]
+tests/test_token_builder.py::test_reject_invalid_schema_and_types PASSED                                                                                                      [ 80%]
+tests/test_token_builder.py::test_temporal_validation_window_and_clock_skew PASSED                                                                                            [ 90%]
+tests/test_token_builder.py::test_anti_replay_blocks_duplicate_nonce_and_prunes_expired PASSED                                                                                [100%]
+
+================================================================================ 10 passed in 0.02s =================================================================================
+--end
+python -m src.crypto_ecc
+--start
+=== Verifikasi Modul 2: AES-256-GCM + Reed-Solomon ===
+Ukuran Plaintext JSON : 272 bytes
+Profil LIGHT  (2t= 32, t=16) | Blok=2 (150, 150) -> Total=364 B (2912 bits) | Kapasitas 819 B: AMAN
+Profil MEDIUM (2t= 64, t=32) | Blok=2 (150, 150) -> Total=428 B (3424 bits) | Kapasitas 819 B: AMAN
+Profil HIGH   (2t=128, t=64) | Blok=3 (100, 100, 100) -> Total=684 B (5472 bits) | Kapasitas 819 B: AMAN
+--end
+pytest -v
+--start
+================================================================================ test session starts ================================================================================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /home/aditia/gits/steganography-recovery-engine/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/aditia/gits/steganography-recovery-engine
+collected 10 items
+
+tests/test_config.py::test_default_capacity_matches_proposal_budget PASSED                                                                                                    [ 10%]
+tests/test_config.py::test_reed_solomon_profiles_and_capacities PASSED                                                                                                        [ 20%]
+tests/test_config.py::test_config_is_immutable PASSED                                                                                                                         [ 30%]
+tests/test_config.py::test_config_can_be_tuned_safely_via_replace PASSED                                                                                                      [ 40%]
+tests/test_config.py::test_invalid_stego_params_raise_value_error PASSED                                                                                                      [ 50%]
+tests/test_token_builder.py::test_build_and_canonical_json_roundtrip PASSED                                                                                                   [ 60%]
+tests/test_token_builder.py::test_canonical_json_is_deterministic_and_compact PASSED                                                                                          [ 70%]
+tests/test_token_builder.py::test_reject_invalid_schema_and_types PASSED                                                                                                      [ 80%]
+tests/test_token_builder.py::test_temporal_validation_window_and_clock_skew PASSED                                                                                            [ 90%]
+tests/test_token_builder.py::test_anti_replay_blocks_duplicate_nonce_and_prunes_expired PASSED                                                                                [100%]
+
+================================================================================ 10 passed in 0.02s =================================================================================
+--end
+python -m src.stego_dwtdct
+--start
+=== Verifikasi Modul 3: Adaptive Hybrid DWT-DCT + Scalar QIM ===
+Profil LIGHT  (364 B) | PSNR=47.41 dB | SSIM=0.99812 | Raw BER=0.00000 | Embed= 28.9 ms | Extract=  5.7 ms | tau=227.7
+Profil MEDIUM (428 B) | PSNR=46.65 dB | SSIM=0.99778 | Raw BER=0.00000 | Embed= 25.7 ms | Extract=  5.5 ms | tau=227.7
+Profil HIGH   (684 B) | PSNR=44.62 dB | SSIM=0.99667 | Raw BER=0.00000 | Embed= 24.0 ms | Extract=  5.6 ms | tau=227.7
+--end
+pytest -v
+--start
+================================================================================ test session starts ================================================================================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /home/aditia/gits/steganography-recovery-engine/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/aditia/gits/steganography-recovery-engine
+collected 31 items
+
+tests/test_config.py::test_default_capacity_matches_proposal_budget PASSED                                                                                                    [  3%]
+tests/test_config.py::test_reed_solomon_profiles_and_capacities PASSED                                                                                                        [  6%]
+tests/test_config.py::test_config_is_immutable PASSED                                                                                                                         [  9%]
+tests/test_config.py::test_config_can_be_tuned_safely_via_replace PASSED                                                                                                      [ 12%]
+tests/test_config.py::test_invalid_stego_params_raise_value_error PASSED                                                                                                      [ 16%]
+tests/test_crypto_ecc.py::test_balanced_chunking_distributes_bytes_evenly PASSED                                                                                              [ 19%]
+tests/test_crypto_ecc.py::test_protect_and_recover_fits_stego_capacity[32] PASSED                                                                                             [ 22%]
+tests/test_crypto_ecc.py::test_protect_and_recover_fits_stego_capacity[64] PASSED                                                                                             [ 25%]
+tests/test_crypto_ecc.py::test_protect_and_recover_fits_stego_capacity[128] PASSED                                                                                            [ 29%]
+tests/test_crypto_ecc.py::test_rs_recovers_exact_maximum_t_symbol_errors_per_block[32] PASSED                                                                                 [ 32%]
+tests/test_crypto_ecc.py::test_rs_recovers_exact_maximum_t_symbol_errors_per_block[64] PASSED                                                                                 [ 35%]
+tests/test_crypto_ecc.py::test_rs_recovers_exact_maximum_t_symbol_errors_per_block[128] PASSED                                                                                [ 38%]
+tests/test_crypto_ecc.py::test_rs_exceeding_t_triggers_detected_failure_never_silent_corruption[32] PASSED                                                                    [ 41%]
+tests/test_crypto_ecc.py::test_rs_exceeding_t_triggers_detected_failure_never_silent_corruption[64] PASSED                                                                    [ 45%]
+tests/test_crypto_ecc.py::test_rs_exceeding_t_triggers_detected_failure_never_silent_corruption[128] PASSED                                                                   [ 48%]
+tests/test_crypto_ecc.py::test_aead_detects_single_bit_tampering_on_iv_ciphertext_and_tag PASSED                                                                              [ 51%]
+tests/test_crypto_ecc.py::test_aead_rejects_wrong_key_and_cross_account_aad PASSED                                                                                            [ 54%]
+tests/test_crypto_ecc.py::test_random_iv_ensures_semantic_security PASSED                                                                                                     [ 58%]
+tests/test_stego_dwtdct.py::test_qim_scalar_roundtrip_and_noise_margin PASSED                                                                                                 [ 61%]
+tests/test_stego_dwtdct.py::test_embed_extract_imperceptibility_and_zero_error_no_attack[32] PASSED                                                                           [ 64%]
+tests/test_stego_dwtdct.py::test_embed_extract_imperceptibility_and_zero_error_no_attack[64] PASSED                                                                           [ 67%]
+tests/test_stego_dwtdct.py::test_embed_extract_imperceptibility_and_zero_error_no_attack[128] PASSED                                                                          [ 70%]
+tests/test_stego_dwtdct.py::test_adaptive_selection_leaves_non_selected_80_percent_untouched PASSED                                                                           [ 74%]
+tests/test_stego_dwtdct.py::test_stego_key_serialization_roundtrip_and_wrong_seed_fails PASSED                                                                                [ 77%]
+tests/test_stego_dwtdct.py::test_smoke_resilience_jpeg_q90_and_border_crop_10_percent PASSED                                                                                  [ 80%]
+tests/test_stego_dwtdct.py::test_validation_rejects_bad_image_and_oversized_payload PASSED                                                                                    [ 83%]
+tests/test_token_builder.py::test_build_and_canonical_json_roundtrip PASSED                                                                                                   [ 87%]
+tests/test_token_builder.py::test_canonical_json_is_deterministic_and_compact PASSED                                                                                          [ 90%]
+tests/test_token_builder.py::test_reject_invalid_schema_and_types PASSED                                                                                                      [ 93%]
+tests/test_token_builder.py::test_temporal_validation_window_and_clock_skew PASSED                                                                                            [ 96%]
+tests/test_token_builder.py::test_anti_replay_blocks_duplicate_nonce_and_prunes_expired PASSED                                                                                [100%]
+
+================================================================================ 31 passed in 0.93s =================================================================================
+--end
+pytest -v
+--start
+================================================================================ test session starts ================================================================================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /home/aditia/gits/steganography-recovery-engine/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/aditia/gits/steganography-recovery-engine
+collected 44 items
+
+tests/test_config.py::test_default_capacity_matches_proposal_budget PASSED                                                                                                    [  2%]
+tests/test_config.py::test_reed_solomon_profiles_and_capacities PASSED                                                                                                        [  4%]
+tests/test_config.py::test_config_is_immutable PASSED                                                                                                                         [  6%]
+tests/test_config.py::test_config_can_be_tuned_safely_via_replace PASSED                                                                                                      [  9%]
+tests/test_config.py::test_invalid_stego_params_raise_value_error PASSED                                                                                                      [ 11%]
+tests/test_crypto_ecc.py::test_balanced_chunking_distributes_bytes_evenly PASSED                                                                                              [ 13%]
+tests/test_crypto_ecc.py::test_protect_and_recover_fits_stego_capacity[32] PASSED                                                                                             [ 15%]
+tests/test_crypto_ecc.py::test_protect_and_recover_fits_stego_capacity[64] PASSED                                                                                             [ 18%]
+tests/test_crypto_ecc.py::test_protect_and_recover_fits_stego_capacity[128] PASSED                                                                                            [ 20%]
+tests/test_crypto_ecc.py::test_rs_recovers_exact_maximum_t_symbol_errors_per_block[32] PASSED                                                                                 [ 22%]
+tests/test_crypto_ecc.py::test_rs_recovers_exact_maximum_t_symbol_errors_per_block[64] PASSED                                                                                 [ 25%]
+tests/test_crypto_ecc.py::test_rs_recovers_exact_maximum_t_symbol_errors_per_block[128] PASSED                                                                                [ 27%]
+tests/test_crypto_ecc.py::test_rs_exceeding_t_triggers_detected_failure_never_silent_corruption[32] PASSED                                                                    [ 29%]
+tests/test_crypto_ecc.py::test_rs_exceeding_t_triggers_detected_failure_never_silent_corruption[64] PASSED                                                                    [ 31%]
+tests/test_crypto_ecc.py::test_rs_exceeding_t_triggers_detected_failure_never_silent_corruption[128] PASSED                                                                   [ 34%]
+tests/test_crypto_ecc.py::test_aead_detects_single_bit_tampering_on_iv_ciphertext_and_tag PASSED                                                                              [ 36%]
+tests/test_crypto_ecc.py::test_aead_rejects_wrong_key_and_cross_account_aad PASSED                                                                                            [ 38%]
+tests/test_crypto_ecc.py::test_random_iv_ensures_semantic_security PASSED                                                                                                     [ 40%]
+tests/test_final_stage.py::test_metrics_exact_formulas PASSED                                                                                                                 [ 43%]
+tests/test_final_stage.py::test_attack_primitives_properties_and_determinism PASSED                                                                                           [ 45%]
+tests/test_final_stage.py::test_prepare_attack_covers_all_scenarios PASSED                                                                                                    [ 47%]
+tests/test_final_stage.py::test_baseline_lsb_succeeds_lossless_but_collapses_on_jpeg_and_tamper PASSED                                                                        [ 50%]
+tests/test_final_stage.py::test_static_lsb_rejects_oversized_payload PASSED                                                                                                   [ 52%]
+tests/test_final_stage.py::test_summarize_trials_aggregates_metrics PASSED                                                                                                    [ 54%]
+tests/test_recovery_engine.py::test_end_to_end_happy_path_and_timing_budget[32] PASSED                                                                                        [ 56%]
+tests/test_recovery_engine.py::test_end_to_end_happy_path_and_timing_budget[64] PASSED                                                                                        [ 59%]
+tests/test_recovery_engine.py::test_end_to_end_happy_path_and_timing_budget[128] PASSED                                                                                       [ 61%]
+tests/test_recovery_engine.py::test_end_to_end_anti_replay_and_expiry_branches PASSED                                                                                         [ 63%]
+tests/test_recovery_engine.py::test_end_to_end_s7a_detected_failure_and_s7b_tampering_detection PASSED                                                                        [ 65%]
+tests/test_recovery_engine.py::test_end_to_end_cross_account_unknown_user_and_bad_image PASSED                                                                                [ 68%]
+tests/test_recovery_engine.py::test_end_to_end_recovery_under_jpeg_q75_and_crop_10_percent PASSED                                                                             [ 70%]
+tests/test_stego_dwtdct.py::test_qim_scalar_roundtrip_and_noise_margin PASSED                                                                                                 [ 72%]
+tests/test_stego_dwtdct.py::test_embed_extract_imperceptibility_and_zero_error_no_attack[32] PASSED                                                                           [ 75%]
+tests/test_stego_dwtdct.py::test_embed_extract_imperceptibility_and_zero_error_no_attack[64] PASSED                                                                           [ 77%]
+tests/test_stego_dwtdct.py::test_embed_extract_imperceptibility_and_zero_error_no_attack[128] PASSED                                                                          [ 79%]
+tests/test_stego_dwtdct.py::test_adaptive_selection_leaves_non_selected_80_percent_untouched PASSED                                                                           [ 81%]
+tests/test_stego_dwtdct.py::test_stego_key_serialization_roundtrip_and_wrong_seed_fails PASSED                                                                                [ 84%]
+tests/test_stego_dwtdct.py::test_smoke_resilience_jpeg_q90_and_border_crop_10_percent PASSED                                                                                  [ 86%]
+tests/test_stego_dwtdct.py::test_validation_rejects_bad_image_and_oversized_payload PASSED                                                                                    [ 88%]
+tests/test_token_builder.py::test_build_and_canonical_json_roundtrip PASSED                                                                                                   [ 90%]
+tests/test_token_builder.py::test_canonical_json_is_deterministic_and_compact PASSED                                                                                          [ 93%]
+tests/test_token_builder.py::test_reject_invalid_schema_and_types PASSED                                                                                                      [ 95%]
+tests/test_token_builder.py::test_temporal_validation_window_and_clock_skew PASSED                                                                                            [ 97%]
+tests/test_token_builder.py::test_anti_replay_blocks_duplicate_nonce_and_prunes_expired PASSED                                                                                [100%]
+
+================================================================================ 44 passed in 1.46s =================================================================================
+--end
+python -m experiments.tune_qim_delta
+--start
+=== Pilot Tuning QIM Delta pada 12 Citra 512x512 Grayscale ===
+Citra pilot: camera, coins, moon, page, clock, text, astronaut, chelsea, coffee, brick, grass, gravel
+Target Visual: PSNR >= 40.0 dB | SSIM >= 0.98
+
+--- Profil Reed-Solomon: LIGHT (2t=32, t=16) ---
+ Delta | PSNR(dB) |    SSIM |   Q90 |   Q75 |   Q50 |   Q30 | Noise |  Crop | Visual?
+-------------------------------------------------------------------------------------
+  24.0 |    50.76 |  0.9983 |  100% |    0% |    0% |    0% |    0% |   50% |      OK
+  30.0 |    48.86 |  0.9975 |  100% |    8% |    0% |    0% |  100% |   33% |      OK
+  36.0 |    47.26 |  0.9964 |  100% |   17% |    0% |    0% |  100% |   58% |      OK
+  42.0 |    45.90 |  0.9953 |  100% |   58% |    0% |    0% |  100% |   42% |      OK
+  48.0 |    44.70 |  0.9940 |  100% |   83% |    0% |    0% |  100% |   42% |      OK
+  54.0 |    43.66 |  0.9927 |  100% |  100% |    8% |    0% |  100% |   50% |      OK
+  60.0 |    42.80 |  0.9913 |  100% |  100% |    8% |    0% |  100% |   42% |      OK
+
+--- Profil Reed-Solomon: MEDIUM (2t=64, t=32) ---
+ Delta | PSNR(dB) |    SSIM |   Q90 |   Q75 |   Q50 |   Q30 | Noise |  Crop | Visual?
+-------------------------------------------------------------------------------------
+  24.0 |    50.04 |  0.9980 |  100% |    0% |    0% |    0% |    8% |   92% |      OK
+  30.0 |    48.11 |  0.9970 |  100% |    8% |    0% |    0% |  100% |   75% |      OK
+  36.0 |    46.54 |  0.9958 |  100% |   42% |    8% |    0% |  100% |   75% |      OK
+  42.0 |    45.22 |  0.9945 |  100% |   92% |    8% |    0% |  100% |   92% |      OK
+  48.0 |    44.05 |  0.9930 |  100% |  100% |    0% |    0% |  100% |  100% |      OK
+  54.0 |    43.01 |  0.9915 |  100% |  100% |    8% |    0% |  100% |   83% |      OK
+  60.0 |    42.08 |  0.9898 |  100% |  100% |   25% |    8% |  100% |   92% |      OK
+
+--- Profil Reed-Solomon: HIGH (2t=128, t=64) ---
+ Delta | PSNR(dB) |    SSIM |   Q90 |   Q75 |   Q50 |   Q30 | Noise |  Crop | Visual?
+-------------------------------------------------------------------------------------
+  24.0 |    48.01 |  0.9969 |  100% |    0% |    0% |    0% |  100% |  100% |      OK
+  30.0 |    46.10 |  0.9953 |  100% |   50% |    0% |    0% |  100% |  100% |      OK
+  36.0 |    44.49 |  0.9934 |  100% |   92% |    8% |    0% |  100% |  100% |      OK
+  42.0 |    43.15 |  0.9912 |  100% |  100% |   17% |    0% |  100% |  100% |      OK
+  48.0 |    41.97 |  0.9890 |  100% |  100% |    0% |    0% |  100% |  100% |      OK
+  54.0 |    40.99 |  0.9866 |  100% |  100% |   58% |    8% |  100% |  100% |      OK
+  60.0 |    40.04 |  0.9841 |  100% |  100% |   83% |   17% |  100% |  100% |      OK
+  --end
