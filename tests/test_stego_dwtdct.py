@@ -1,5 +1,6 @@
 """Unit test untuk Modul 3 (Adaptive Hybrid DWT-DCT Steganography + Scalar QIM)."""
 
+from dataclasses import replace
 from io import BytesIO
 
 import numpy as np
@@ -76,24 +77,52 @@ def test_embed_extract_imperceptibility_and_zero_error_no_attack(profile: RSProf
     assert recovered_plaintext == plaintext
 
 
-def test_adaptive_selection_leaves_non_selected_80_percent_untouched() -> None:
-    """1-level Haar + blok 4x4 menjamin 80% wilayah homogen bebas distorsi sama sekali."""
+# def test_adaptive_selection_leaves_non_selected_80_percent_untouched() -> None:
+#     """1-level Haar + blok 4x4 menjamin 80% wilayah homogen bebas distorsi sama sekali."""
+#     cover = camera()
+#     _pt, _key, _aad, _ce, protected = _build_protected_payload(RSProfile.HIGH)
+#     stego = AdaptiveDWTDCTStego()
+#
+#     result = stego.embed(cover, protected.rs_bitstream)
+#     assert result.stego_key.selected_spatial_count == 819  # 20% dari 4096 blok 8x8
+#
+#     # Rekonstruksi peta piksel 512x512 dari spatial_mask
+#     mask_bits = np.unpackbits(
+#         np.frombuffer(result.stego_key.spatial_mask, dtype=np.uint8),
+#         bitorder="big",
+#     )[:4096].reshape(64, 64)
+#     pixel_mask = np.repeat(np.repeat(mask_bits, 8, axis=0), 8, axis=1).astype(np.bool_)
+#
+#     # Seluruh piksel di luar 20% wilayah terpilih harus 100% identik dengan cover
+#     assert np.array_equal(cover[~pixel_mask], result.stego_image[~pixel_mask])
+
+
+def test_adaptive_selection_concentrates_distortion_in_textured_20_percent() -> None:
+    """Memastikan energi penyisipan terkonsentrasi kuat di top 20% wilayah bertekstur."""
     cover = camera()
     _pt, _key, _aad, _ce, protected = _build_protected_payload(RSProfile.HIGH)
-    stego = AdaptiveDWTDCTStego()
 
-    result = stego.embed(cover, protected.rs_bitstream)
-    assert result.stego_key.selected_spatial_count == 819  # 20% dari 4096 blok 8x8
+    # 1. Pengujian pada konfigurasi default (db4): MSE di area 20% jauh lebih besar dari area 80%
+    stego_db4 = AdaptiveDWTDCTStego()
+    res_db4 = stego_db4.embed(cover, protected.rs_bitstream)
+    assert res_db4.stego_key.selected_spatial_count == 819  # 20% dari 4096 blok 8x8
 
-    # Rekonstruksi peta piksel 512x512 dari spatial_mask
     mask_bits = np.unpackbits(
-        np.frombuffer(result.stego_key.spatial_mask, dtype=np.uint8),
+        np.frombuffer(res_db4.stego_key.spatial_mask, dtype=np.uint8),
         bitorder="big",
     )[:4096].reshape(64, 64)
     pixel_mask = np.repeat(np.repeat(mask_bits, 8, axis=0), 8, axis=1).astype(np.bool_)
 
-    # Seluruh piksel di luar 20% wilayah terpilih harus 100% identik dengan cover
-    assert np.array_equal(cover[~pixel_mask], result.stego_image[~pixel_mask])
+    sq_err = (cover.astype(np.float64) - res_db4.stego_image.astype(np.float64)) ** 2
+    mse_textured = float(sq_err[pixel_mask].mean())
+    mse_homogeneous = float(sq_err[~pixel_mask].mean())
+    # Konsentrasi distorsi pada area bertekstur harus minimal 3x lebih tinggi daripada area homogen
+    assert mse_textured > 3.0 * mse_homogeneous
+
+    # 2. Verifikasi isolasi spasial mutlak (0 piksel berubah) tetap terjaga pada wavelet Haar
+    haar_cfg = replace(DEFAULT_CONFIG.stego, wavelet="haar")
+    res_haar = AdaptiveDWTDCTStego(haar_cfg).embed(cover, protected.rs_bitstream)
+    assert np.array_equal(cover[~pixel_mask], res_haar.stego_image[~pixel_mask])
 
 
 def test_stego_key_serialization_roundtrip_and_wrong_seed_fails() -> None:

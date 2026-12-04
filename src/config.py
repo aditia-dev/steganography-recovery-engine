@@ -96,7 +96,7 @@ class StegoConfig:
     """Parameter Steganografi Hibrida Adaptif DWT-DCT + Scalar QIM."""
 
     image_size: int = 512
-    wavelet: str = "haar"
+    wavelet: str = "db4" #"haar"
     dwt_level: int = 2 #1
     subbands: tuple[str, ...] = ("LH", "HL")
     dct_block_size: int = 2 #4
@@ -110,7 +110,7 @@ class StegoConfig:
         (1, 1),
     )
     # Langkah kuantisasi awal QIM (akan di-tuning pada Tahap 6)
-    qim_delta: float = 36.0 #18.0
+    qim_delta: float = 51.0 #36.0 #18.0
     stego_seed_bytes: int = 16  # 128-bit seed PRNG untuk byte-level interleaving
 
     def __post_init__(self) -> None:
