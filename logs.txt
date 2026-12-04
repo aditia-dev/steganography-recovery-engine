@@ -1,0 +1,7 @@
+install uv: curl -LsSf https://astral.sh/uv/install.sh | sh
+install python: uv python install 3.12 3.13 3.14
+enter dir: cd ~/gits/steganography-recovery-engine
+activate python 3.13: uv python pin 3.13
+create venv python 3.13: uv venv --python 3.13
+activate venv: source .venv/bin/activate
+install libs: uv pip install numpy scipy opencv-python pillow pywavelets cryptography reedsolo scikit-image pytest pandas matplotlib
