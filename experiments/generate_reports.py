@@ -107,6 +107,17 @@ def _fmt_float(val: Any, decimals: int = 2) -> str:
     return f"{float(val):.{decimals}f}"
 
 
+def _title_cfg_suffix(metadata: dict[str, Any]|None) -> str:
+    """Menyusun penanda parameter (wavelet & delta) untuk judul grafik."""
+    if not metadata:
+        return ""
+    stego = metadata.get("stego_config", {})
+    wavelet = stego.get("wavelet")
+    delta = stego.get("qim_delta")
+    if wavelet is not None and delta is not None:
+        return f" — {wavelet} ($\\Delta$={float(delta):.1f})"
+    return ""
+
 # ---------------------------------------------------------------------------
 # Pembuat Tabel Laporan (CSV + Markdown)
 # ---------------------------------------------------------------------------
@@ -303,9 +314,13 @@ def build_table4_bonneau_mapping(
 # Pembuat Grafik Publikasi (300 DPI)
 # ---------------------------------------------------------------------------
 
-def plot_fig1_recovery_success_rate(df: pd.DataFrame, figures_dir: Path) -> None:
+def plot_fig1_recovery_success_rate(
+    df: pd.DataFrame,
+    figures_dir: Path,
+    metadata: dict[str, Any]|None = None,
+) -> None:
     """Grafik 1: Grouped bar chart R_succ (%) melintasi S0-S6."""
-    fig, ax = plt.subplots(figsize=(11, 5.2), dpi=300)
+    fig, ax = plt.subplots(figsize=(11.4, 5.4), dpi=300)
     x = np.arange(len(ROBUSTNESS_ORDER))
     width = 0.20
 
@@ -315,27 +330,47 @@ def plot_fig1_recovery_success_rate(df: pd.DataFrame, figures_dir: Path) -> None
             sub = df[(df["variant"] == variant) & (df["scenario"] == sc)]
             rates.append(float(sub["success"].mean()) * 100.0 if not sub.empty else 0.0)
         offset = (idx - 1.5) * width
-        bars = ax.bar(x + offset, rates, width, label=variant, color=PALETTE[variant], edgecolor="white", linewidth=0.5)
+        bars = ax.bar(
+            x + offset,
+            rates,
+            width,
+            label=variant,
+            color=PALETTE[variant],
+            edgecolor="white",
+            linewidth=0.5,
+        )
         for bar, val in zip(bars, rates):
             if val > 0:
+                label_txt = f"{val:.1f}" if val < 1.0 else f"{val:.0f}"
                 ax.text(
                     bar.get_x() + bar.get_width() / 2.0,
                     val + 1.5,
-                    f"{val:.0f}",
+                    label_txt,
                     ha="center",
                     va="bottom",
-                    fontsize=7,
+                    fontsize=7.2,
                 )
 
+    suffix = _title_cfg_suffix(metadata)
     ax.set_xticks(x)
     ax.set_xticklabels([SCENARIO_LABELS[s] for s in ROBUSTNESS_ORDER], fontsize=9)
     ax.set_ylabel("Extraction Success Rate, $R_{succ}$ (%)", fontsize=10)
-    ax.set_ylim(0, 114)
-    ax.set_title("Perbandingan Tingkat Keberhasilan Pemulihan Token ($R_{succ}$) Lintas Skenario", fontsize=11, pad=12)
+    ax.set_ylim(0, 112)
+    ax.set_title(
+        f"Perbandingan Tingkat Keberhasilan Pemulihan Token ($R_{{succ}}$) Lintas Skenario{suffix}",
+        fontsize=11,
+        pad=30,
+    )
     ax.grid(axis="y", linestyle="--", alpha=0.4)
-    ax.legend(frameon=True, fontsize=8.5, ncol=2, loc="upper right")
+    ax.legend(
+        frameon=True,
+        fontsize=8.2,
+        ncol=4,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.01),
+    )
     fig.tight_layout()
-    fig.savefig(figures_dir / "fig1_recovery_success_rate.png", dpi=300)
+    fig.savefig(figures_dir / "fig1_recovery_success_rate.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -445,7 +480,11 @@ def plot_fig3_imperceptibility_tradeoff(
     plt.close(fig)
 
 
-def plot_fig4_security_outcomes_s7(df: pd.DataFrame, figures_dir: Path) -> None:
+def plot_fig4_security_outcomes_s7(
+    df: pd.DataFrame,
+    figures_dir: Path,
+    metadata: dict[str, Any]|None = None,
+) -> None:
     """Grafik 4: Proporsi Status Keputusan pada S7a & S7b (Baseline vs Proposed HIGH)."""
     pairs = [
         ("S7A_BITFLIP_5PCT", "Baseline 1-LSB", "S7a: Baseline\n(1-LSB)"),
@@ -454,10 +493,7 @@ def plot_fig4_security_outcomes_s7(df: pd.DataFrame, figures_dir: Path) -> None:
         ("S7B_TAMPER_1BIT", "Proposed RS-HIGH (2t=128)", "S7b: Proposed\n(RS-HIGH)"),
     ]
     labels = [p[2] for p in pairs]
-    cat_detected = []
-    cat_tamper = []
-    cat_silent = []
-    cat_success = []
+    cat_detected, cat_tamper, cat_silent, cat_success = [], [], [], []
 
     for sc, var, _ in pairs:
         sub = df[(df["scenario"] == sc) & (df["variant"] == var)]
@@ -467,27 +503,59 @@ def plot_fig4_security_outcomes_s7(df: pd.DataFrame, figures_dir: Path) -> None:
         cat_success.append(float(sub["success"].mean()) * 100.0)
 
     x = np.arange(len(pairs))
-    fig, ax = plt.subplots(figsize=(8.8, 4.6), dpi=300)
+    fig, ax = plt.subplots(figsize=(9.0, 5.0), dpi=300)
 
     b1 = np.array(cat_detected)
     b2 = np.array(cat_tamper)
     b3 = np.array(cat_silent)
     b4 = np.array(cat_success)
 
-    ax.bar(x, b1, width=0.52, label="Detected Failure (RS > t)", color="#F39C12")
-    ax.bar(x, b2, width=0.52, bottom=b1, label="Rejected Tampering (Tag GCM)", color="#2E86C1")
-    ax.bar(x, b3, width=0.52, bottom=b1 + b2, label="Silent Corruption (Bahaya DoS)", color="#C0392B")
-    ax.bar(x, b4, width=0.52, bottom=b1 + b2 + b3, label="Success", color="#27AE60")
+    ax.bar(x, b1, width=0.50, label="Detected Failure (RS > t)", color="#F39C12")
+    ax.bar(x, b2, width=0.50, bottom=b1, label="Rejected Tampering (Tag GCM)", color="#2E86C1")
+    ax.bar(x, b3, width=0.50, bottom=b1 + b2, label="Silent Corruption (Bahaya DoS)", color="#C0392B")
+    ax.bar(x, b4, width=0.50, bottom=b1 + b2 + b3, label="Success", color="#27AE60")
 
+    # Tampilkan label persentase di tengah tiap segmen batang yang dominan
+    segments = (
+        (b1, np.zeros_like(b1)),
+        (b2, b1),
+        (b3, b1 + b2),
+        (b4, b1 + b2 + b3),
+    )
+    for heights, bottoms in segments:
+        for xi, h, bot in zip(x, heights, bottoms):
+            if h >= 10.0:
+                ax.text(
+                    xi,
+                    bot + h / 2.0,
+                    f"{h:.0f}%",
+                    ha="center",
+                    va="center",
+                    fontsize=9.5,
+                    fontweight="bold",
+                    color="white",
+                )
+
+    suffix = _title_cfg_suffix(metadata)
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=9)
     ax.set_ylabel("Proporsi Hasil Pengujian (%)", fontsize=10)
-    ax.set_ylim(0, 115)
-    ax.set_title("Perbandingan Deteksi Manipulasi (S7a & S7b): 0% Silent Corruption pada Skema Usulan", fontsize=10.5, pad=12)
+    ax.set_ylim(0, 108)
+    ax.set_title(
+        f"Perbandingan Deteksi Manipulasi (S7a & S7b): 0% Silent Corruption{suffix}",
+        fontsize=10.5,
+        pad=42,
+    )
     ax.grid(axis="y", linestyle="--", alpha=0.4)
-    ax.legend(frameon=True, fontsize=8.5, ncol=2, loc="upper center")
+    ax.legend(
+        frameon=True,
+        fontsize=8.5,
+        ncol=2,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.01),
+    )
     fig.tight_layout()
-    fig.savefig(figures_dir / "fig4_security_outcomes_s7.png", dpi=300)
+    fig.savefig(figures_dir / "fig4_security_outcomes_s7.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -554,10 +622,10 @@ def generate_all_reports(input_dir: Path, output_dir: Path|None = None) -> Path:
         build_table3_security_functional(sec_df, tables_dir)
         build_table4_bonneau_mapping(df, sec_df, metadata, tables_dir)
 
-    plot_fig1_recovery_success_rate(df, figures_dir)
+    plot_fig1_recovery_success_rate(df, figures_dir, metadata)
     plot_fig2_ber_comparison(df, figures_dir)
     plot_fig3_imperceptibility_tradeoff(df, metadata, figures_dir)
-    plot_fig4_security_outcomes_s7(df, figures_dir)
+    plot_fig4_security_outcomes_s7(df, figures_dir, metadata)
     plot_fig5_computational_overhead(t1, metadata, figures_dir)
 
     print("=== Laporan & Grafik Bab IV Selesai ===")

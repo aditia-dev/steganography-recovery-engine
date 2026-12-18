@@ -1,0 +1,13 @@
+python -c "
+from experiments.compare_wavelets_qim import evaluate_uniform_wavelet
+from experiments.tune_qim_delta import load_pilot_images
+from src.attacks import AttackScenario as S
+from src.config import RSProfile
+
+imgs = load_pilot_images()
+print('Delta | MeanPSNR | MinPSNR | MeanSSIM |  Q90 |  Q75 |  Q50 |  Q30 | Nois | Crop')
+print('-'*79)
+for d in (49.0, 50.0, 51.0, 52.0, 53.0, 54.0):
+    mp, minp, ms, _, r = evaluate_uniform_wavelet(imgs, 'db4', d, RSProfile.HIGH)
+    print(f'{d:5.1f} | {mp:8.2f} | {minp:7.2f} | {ms:8.4f} | {r[S.S1_JPEG_90]:3.0f}% | {r[S.S2_JPEG_75]:3.0f}% | {r[S.S3_JPEG_50]:3.0f}% | {r[S.S4_JPEG_30]:3.0f}% | {r[S.S5_GAUSSIAN_NOISE]:3.0f}% | {r[S.S6_CROP_10]:3.0f}%')
+"

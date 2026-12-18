@@ -11,7 +11,6 @@ Cara menjalankan dari root proyek:
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Dict, List, Tuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -35,7 +34,7 @@ def _to_512_gray_u8(arr: NDArray[np.uint8]) -> NDArray[np.uint8]:
     return np.array(pil_img, dtype=np.uint8)
 
 
-def load_pilot_images() -> List[Tuple[str, NDArray[np.uint8]]]:
+def load_pilot_images() -> list[tuple[str, NDArray[np.uint8]]]:
     """Memuat citra standar lokal dari skimage.data (aman offline tanpa unduhan)."""
     loaders = (
         ("camera", skdata.camera),
@@ -51,7 +50,7 @@ def load_pilot_images() -> List[Tuple[str, NDArray[np.uint8]]]:
         ("grass", skdata.grass),
         ("gravel", skdata.gravel),
     )
-    images: List[Tuple[str, NDArray[np.uint8]]] = []
+    images: list[tuple[str, NDArray[np.uint8]]] = []
     for name, fn in loaders:
         try:
             raw = fn()
@@ -66,8 +65,8 @@ def load_pilot_images() -> List[Tuple[str, NDArray[np.uint8]]]:
 
 
 def run_delta_grid_search(
-    deltas: Tuple[float, ...] = (24.0, 30.0, 36.0, 42.0, 48.0, 54.0, 60.0),
-    profiles: Tuple[RSProfile, ...] = (RSProfile.LIGHT, RSProfile.MEDIUM, RSProfile.HIGH),
+    deltas: tuple[float, ...] = (24.0, 30.0, 36.0, 42.0, 48.0, 54.0, 60.0),
+    profiles: tuple[RSProfile, ...] = (RSProfile.LIGHT, RSProfile.MEDIUM, RSProfile.HIGH),
 ) -> None:
     images = load_pilot_images()
     scenarios = (
@@ -100,9 +99,9 @@ def run_delta_grid_search(
             )
             engine = PasswordlessRecoveryEngine(config=tuned_cfg)
 
-            psnr_vals: List[float] = []
-            ssim_vals: List[float] = []
-            succ_counts: Dict[AttackScenario, int] = {sc: 0 for sc in scenarios}
+            psnr_vals: list[float] = []
+            ssim_vals: list[float] = []
+            succ_counts: dict[AttackScenario, int] = {sc: 0 for sc in scenarios}
             issued = 1_750_000_000
 
             for idx, (img_name, cover) in enumerate(images):

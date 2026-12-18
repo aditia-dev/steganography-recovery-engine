@@ -1,0 +1,60 @@
+echo "=== HARDWARE & OS ==="
+lscpu | grep -E "Model name|CPU\(s\):|Thread|Core" | head -n 6
+free -h | head -n 2
+
+echo "=== VERSI PUSTAKA ==="
+python -c "
+import importlib.metadata as md, sys
+print('Python:', sys.version.split()[0])
+for pkg in ('numpy','scipy','PyWavelets','Pillow','scikit-image','opencv-python','cryptography','reedsolo','pandas','matplotlib','pytest'):
+    try: print(f'{pkg}: {md.version(pkg)}')
+    except Exception: print(f'{pkg}: N/A')
+"
+
+echo "=== METADATA & STATISTIK TAMBAHAN ==="
+python -c "
+import json
+from pathlib import Path
+import pandas as pd
+from scipy.stats import binomtest
+
+for label, d in (('d51', 'experiments/results/bossbase_500'), ('d54', 'experiments/results/bossbase_500_d54')):
+    m = json.loads(Path(d, 'run_metadata.json').read_text())
+    print(f'[{label}] elapsed={m[\"elapsed_seconds\"]}s, workers={m[\"workers\"]}, platform={m[\"platform\"]}, ts={m[\"timestamp_utc\"]}')
+
+man = pd.read_csv('data/bossbase_500_manifest.csv', dtype={'image_id': str})
+print('\n--- Rentang Tekstur Manifes (N =', len(man), ') ---')
+print(man.groupby(['stratum_index','stratum_label'])['texture_score'].agg(['count','min','mean','max']).round(2).to_string())
+
+df1 = pd.read_csv('experiments/results/bossbase_500/raw_trials.csv', dtype={'image_id': str})
+df2 = pd.read_csv('experiments/results/bossbase_500_d54/raw_trials.csv', dtype={'image_id': str})
+
+s0_1 = df1[(df1.scheme=='PROPOSED_DWTDCT_RS') & (df1.rs_profile=='HIGH') & (df1.scenario=='S0_NO_ATTACK')].merge(man[['image_id','stratum_label']], on='image_id')
+s0_2 = df2[(df2.scheme=='PROPOSED_DWTDCT_RS') & (df2.rs_profile=='HIGH') & (df2.scenario=='S0_NO_ATTACK')].merge(man[['image_id','stratum_label']], on='image_id')
+
+print('\n--- Outlier Visual (RS-HIGH) ---')
+print('d51 PSNR < 40:', int((s0_1.psnr_db < 40.0).sum()), '| SSIM < 0.98:', int((s0_1.ssim < 0.98).sum()), '| per stratum:', s0_1[s0_1.ssim < 0.98]['stratum_label'].value_counts().sort_index().to_dict())
+print('d54 PSNR < 40:', int((s0_2.psnr_db < 40.0).sum()), '| SSIM < 0.98:', int((s0_2.ssim < 0.98).sum()), '| per stratum:', s0_2[s0_2.ssim < 0.98]['stratum_label'].value_counts().sort_index().to_dict())
+print('d51 Min SSIM image:', s0_1.loc[s0_1.ssim.idxmin(), ['image_id','stratum_label','psnr_db','ssim']].to_dict())
+print('d54 Min PSNR image:', s0_2.loc[s0_2.psnr_db.idxmin(), ['image_id','stratum_label','psnr_db','ssim']].to_dict())
+
+print('\n--- Q50 R_succ per Stratum pada d54 (RS-HIGH) ---')
+q50_1 = df1[(df1.scheme=='PROPOSED_DWTDCT_RS') & (df1.rs_profile=='HIGH') & (df1.scenario=='S3_JPEG_Q50')].merge(man[['image_id','stratum_label']], on='image_id')
+q50_2 = df2[(df2.scheme=='PROPOSED_DWTDCT_RS') & (df2.rs_profile=='HIGH') & (df2.scenario=='S3_JPEG_Q50')].merge(man[['image_id','stratum_label']], on='image_id')
+print((q50_2.groupby('stratum_label')['success'].mean()*100).round(1).to_dict())
+
+print('\n--- Distribusi Raw SER (RS-HIGH) ---')
+for lbl, df in (('d51', df1), ('d54', df2)):
+    for sc in ('S3_JPEG_Q50', 'S6_CROP_10PCT'):
+        ser = df[(df.scheme=='PROPOSED_DWTDCT_RS') & (df.rs_profile=='HIGH') & (df.scenario==sc)]['raw_ser']
+        print(f'{lbl} {sc}: min={ser.min():.4f}, Q1={ser.quantile(0.25):.4f}, median={ser.median():.4f}, Q3={ser.quantile(0.75):.4f}, max={ser.max():.4f}')
+
+print('\n--- Uji McNemar Eksak (Q50 RS-HIGH: d51 vs d54) ---')
+mm = q50_1[['image_id','success']].rename(columns={'success':'ok51'}).merge(q50_2[['image_id','success']].rename(columns={'success':'ok54'}), on='image_id')
+both_ok = int((mm.ok51 & mm.ok54).sum())
+only_51 = int((mm.ok51 & ~mm.ok54).sum())
+only_54 = int((~mm.ok51 & mm.ok54).sum())
+both_fail = int((~mm.ok51 & ~mm.ok54).sum())
+pval = binomtest(only_51, only_51 + only_54, 0.5).pvalue if (only_51 + only_54) > 0 else 1.0
+print(f'both_ok={both_ok}, only_51={only_51}, only_54={only_54}, both_fail={both_fail}, exact_p={pval:.3e}')
+"
