@@ -440,7 +440,7 @@ def plot_fig3_imperceptibility_tradeoff(
     metadata: dict[str, Any],
     figures_dir: Path,
 ) -> None:
-    """Grafik 3: Distribusi PSNR dan SSIM melawan ambang target proposal."""
+    """Grafik 3: Distribusi PSNR dan SSIM melawan ambang target proposal (Boxplot + Scatter)."""
     s0 = df[df["scenario"] == "S0_NO_ATTACK"]
     min_psnr = float(metadata.get("evaluation_targets", {}).get("min_psnr_db", 40.0))
     min_ssim = float(metadata.get("evaluation_targets", {}).get("min_ssim", 0.98))
@@ -452,27 +452,101 @@ def plot_fig3_imperceptibility_tradeoff(
     psnr_data = [s0[s0["variant"] == v]["psnr_db"].dropna().to_numpy() for v in prop_variants]
     ssim_data = [s0[s0["variant"] == v]["ssim"].dropna().to_numpy() for v in prop_variants]
 
+    psnr_counts = {len(arr) for arr in psnr_data}
+    ssim_counts = {len(arr) for arr in ssim_data}
+
+    psnr_n_str = (
+        f"n={next(iter(psnr_counts))}"
+        if len(psnr_counts) == 1
+        else "n=" + "/".join(str(len(arr)) for arr in psnr_data)
+    )
+    ssim_n_str = (
+        f"n={next(iter(ssim_counts))}"
+        if len(ssim_counts) == 1
+        else "n=" + "/".join(str(len(arr)) for arr in ssim_data)
+    )
+
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.6), dpi=300)
+    rng = np.random.default_rng(42)
 
-    bp1 = ax1.boxplot(psnr_data, tick_labels=short_labels, patch_artist=True)
-    for patch, v in zip(bp1["boxes"], prop_variants):
-        patch.set_facecolor(PALETTE[v])
-        patch.set_alpha(0.75)
-    ax1.axhline(min_psnr, color="#C0392B", linestyle="--", linewidth=1.3, label=f"Target >= {min_psnr:.0f} dB")
-    ax1.set_ylabel("PSNR (dB)", fontsize=10)
-    ax1.set_title("Distribusi PSNR Skema Usulan", fontsize=10.5)
-    ax1.grid(axis="y", linestyle="--", alpha=0.4)
-    ax1.legend(fontsize=8.5, loc="lower left")
+    median_props = {"color": "#D35400", "linewidth": 2.0}
 
-    bp2 = ax2.boxplot(ssim_data, tick_labels=short_labels, patch_artist=True)
-    for patch, v in zip(bp2["boxes"], prop_variants):
-        patch.set_facecolor(PALETTE[v])
-        patch.set_alpha(0.75)
-    ax2.axhline(min_ssim, color="#C0392B", linestyle="--", linewidth=1.3, label=f"Target >= {min_ssim:.2f}")
-    ax2.set_ylabel("SSIM", fontsize=10)
-    ax2.set_title("Distribusi SSIM Skema Usulan", fontsize=10.5)
-    ax2.grid(axis="y", linestyle="--", alpha=0.4)
-    ax2.legend(fontsize=8.5, loc="lower left")
+    def _draw_panel(
+        ax: plt.Axes,
+        data_list: list[np.ndarray],
+        labels: list[str],
+        threshold: float,
+        thresh_label: str,
+        ylabel: str,
+        title: str,
+    ) -> None:
+        bp = ax.boxplot(
+            data_list,
+            tick_labels=labels,
+            patch_artist=True,
+            showfliers=False,
+            medianprops=median_props,
+            widths=0.48,
+            zorder=2,
+        )
+        for patch, v in zip(bp["boxes"], prop_variants):
+            patch.set_facecolor(PALETTE[v])
+            patch.set_alpha(0.65)
+            patch.set_edgecolor("#1F2937")
+            patch.set_linewidth(1.0)
+
+        # Pastikan garis median dan whisker berada di atas scatter
+        for artist in bp["medians"]:
+            artist.set_zorder(5)
+        for artist in bp["whiskers"] + bp["caps"]:
+            artist.set_zorder(4)
+
+        for idx, arr in enumerate(data_list, start=1):
+            if len(arr) == 0:
+                continue
+            jitter = rng.uniform(-0.15, 0.15, size=len(arr))
+            ax.scatter(
+                np.full(len(arr), idx, dtype=float) + jitter,
+                arr,
+                s=18,
+                color="#0F172A",
+                edgecolors="#FFFFFF",
+                linewidths=0.35,
+                alpha=0.38,
+                zorder=3,
+            )
+
+        ax.axhline(
+            threshold,
+            color="#C0392B",
+            linestyle="--",
+            linewidth=1.3,
+            label=thresh_label,
+            zorder=1,
+        )
+        ax.set_ylabel(ylabel, fontsize=10)
+        ax.set_title(title, fontsize=10.5)
+        ax.grid(axis="y", linestyle="--", alpha=0.4, zorder=0)
+        ax.legend(fontsize=8.5, loc="lower left")
+
+    _draw_panel(
+        ax1,
+        psnr_data,
+        short_labels,
+        min_psnr,
+        f"Target >= {min_psnr:.0f} dB",
+        "PSNR (dB)",
+        f"Distribusi PSNR Skema Usulan ({psnr_n_str})",
+    )
+    _draw_panel(
+        ax2,
+        ssim_data,
+        short_labels,
+        min_ssim,
+        f"Target >= {min_ssim:.2f}",
+        "SSIM",
+        f"Distribusi SSIM Skema Usulan ({ssim_n_str})",
+    )
 
     fig.suptitle("Evaluasi Imperseptibilitas Visual Antar Profil Reed-Solomon", fontsize=11.5, y=1.01)
     fig.tight_layout()
